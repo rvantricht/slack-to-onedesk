@@ -39,6 +39,7 @@ async function fetchChannelMessages(client, channelId, count) {
 
 /**
  * Handle message count modal submission
+ * Opens a modal with checkboxes to select specific messages
  */
 async function handleMessageCountSubmission({ ack, view, client, body }) {
   await ack();
@@ -54,8 +55,140 @@ async function handleMessageCountSubmission({ ack, view, client, body }) {
       parseInt(messageCount)
     );
 
+    if (messages.length === 0) {
+      await client.chat.postEphemeral({
+        channel: metadata.channel_id,
+        user: metadata.user_id,
+        text: '❌ No messages found in this channel.',
+      });
+      return;
+    }
+
+    // Build blocks for message selection
+    const messageBlocks = [
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: '*Select the messages you want to include in the summary:*',
+        },
+      },
+      {
+        type: 'divider',
+      },
+    ];
+
+    // Add checkbox options for each message
+    // Slack checkboxes accept max 10 options per block, so we'll use multiple blocks if needed
+    const checkboxOptions = messages.map((msg, index) => {
+      const previewText = msg.text.length > 75 ? msg.text.substring(0, 75) + '...' : msg.text;
+      return {
+        text: {
+          type: 'mrkdwn',
+          text: `*${msg.user}:* ${previewText}`,
+        },
+        value: index.toString(),
+      };
+    });
+
+    // Split into chunks of 10 (Slack's limit per checkbox group)
+    for (let i = 0; i < checkboxOptions.length; i += 10) {
+      const chunk = checkboxOptions.slice(i, i + 10);
+      messageBlocks.push({
+        type: 'input',
+        block_id: `message_select_block_${Math.floor(i / 10)}`,
+        optional: false,
+        element: {
+          type: 'checkboxes',
+          action_id: `message_checkboxes_${Math.floor(i / 10)}`,
+          options: chunk,
+          initial_options: chunk, // Pre-select all messages by default
+        },
+        label: {
+          type: 'plain_text',
+          text: i === 0 ? 'Messages' : `Messages (continued)`,
+        },
+      });
+    }
+
+    // Open modal with message checkboxes
+    await client.views.open({
+      trigger_id: body.trigger_id,
+      view: {
+        type: 'modal',
+        callback_id: 'message_selection_modal',
+        title: {
+          type: 'plain_text',
+          text: 'Select Messages',
+        },
+        submit: {
+          type: 'plain_text',
+          text: 'Next',
+        },
+        close: {
+          type: 'plain_text',
+          text: 'Cancel',
+        },
+        blocks: messageBlocks,
+        private_metadata: JSON.stringify({
+          ...metadata,
+          messages: messages,
+          message_count: messageCount,
+          num_checkbox_blocks: Math.ceil(messages.length / 10),
+        }),
+      },
+    });
+  } catch (error) {
+    console.error('Error in message count submission:', error);
+
+    // Post error message to user
+    await client.chat.postEphemeral({
+      channel: metadata.channel_id,
+      user: metadata.user_id,
+      text: `❌ Error: ${error.message}`,
+    });
+  }
+}
+
+/**
+ * Handle message selection modal submission
+ * Summarizes selected messages and opens client selection modal
+ */
+async function handleMessageSelectionSubmission({ ack, view, client, body }) {
+  await ack();
+
+  const metadata = JSON.parse(view.private_metadata);
+  const allMessages = metadata.messages;
+  const numCheckboxBlocks = metadata.num_checkbox_blocks;
+
+  try {
+    // Collect all selected message indices from all checkbox blocks
+    const selectedIndices = [];
+    for (let i = 0; i < numCheckboxBlocks; i++) {
+      const blockId = `message_select_block_${i}`;
+      const actionId = `message_checkboxes_${i}`;
+      const selectedOptions = view.state.values[blockId]?.[actionId]?.selected_options || [];
+      selectedOptions.forEach(option => {
+        selectedIndices.push(parseInt(option.value));
+      });
+    }
+
+    if (selectedIndices.length === 0) {
+      await client.chat.postEphemeral({
+        channel: metadata.channel_id,
+        user: metadata.user_id,
+        text: '❌ Please select at least one message to summarize.',
+      });
+      return;
+    }
+
+    // Filter messages based on selection
+    const selectedMessages = selectedIndices
+      .sort((a, b) => a - b)
+      .map(index => allMessages[index]);
+
     // Summarize with Claude
-    const summary = await summarizeMessages(messages);
+    const summary = await summarizeMessages(selectedMessages);
 
     // Get active clients from OneDesk
     const clients = await getActiveClients();
@@ -70,7 +203,7 @@ async function handleMessageCountSubmission({ ack, view, client, body }) {
       return;
     }
 
-    // Open second modal for client selection
+    // Open client selection modal
     await client.views.open({
       trigger_id: body.trigger_id,
       view: {
@@ -143,12 +276,12 @@ async function handleMessageCountSubmission({ ack, view, client, body }) {
         private_metadata: JSON.stringify({
           ...metadata,
           summary,
-          message_count: messageCount,
+          selected_message_count: selectedIndices.length,
         }),
       },
     });
   } catch (error) {
-    console.error('Error in message count submission:', error);
+    console.error('Error in message selection submission:', error);
 
     // Post error message to user
     await client.chat.postEphemeral({
@@ -186,7 +319,7 @@ async function handleClientSelectionSubmission({ ack, view, client, body }) {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: `✅ *Task created successfully in OneDesk!*\n\n*Title:* ${taskTitle}\n*Messages summarized:* ${metadata.message_count}\n*Client:* ${view.state.values.client_select_block.client_select.selected_option.text.text}`,
+            text: `✅ *Task created successfully in OneDesk!*\n\n*Title:* ${taskTitle}\n*Messages summarized:* ${metadata.selected_message_count}\n*Client:* ${view.state.values.client_select_block.client_select.selected_option.text.text}`,
           },
         },
         {
@@ -212,5 +345,6 @@ async function handleClientSelectionSubmission({ ack, view, client, body }) {
 
 module.exports = {
   handleMessageCountSubmission,
+  handleMessageSelectionSubmission,
   handleClientSelectionSubmission,
 };

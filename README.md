@@ -5,7 +5,8 @@ A Slack app that summarizes conversations using Claude AI and creates tasks in O
 ## Features
 
 - **Slash Command**: Use `/summarize` in any Slack channel
-- **Flexible Message Selection**: Choose how many recent messages to summarize (5, 10, 15, 20, 30, or 50)
+- **Flexible Message Selection**: Choose how many recent messages to fetch (5, 10, 15, 20, 30, or 50)
+- **Pick Specific Messages**: Select exactly which messages to include with checkboxes
 - **AI-Powered Summaries**: Leverages Claude AI to create intelligent conversation summaries
 - **Client Selection**: Select from active OneDesk clients before creating tasks
 - **Interactive Workflow**: User-friendly modals guide you through the process
@@ -13,11 +14,12 @@ A Slack app that summarizes conversations using Claude AI and creates tasks in O
 ## Workflow
 
 1. Type `/summarize` in a Slack channel
-2. Select the number of messages to include in the summary
-3. Claude AI analyzes and summarizes the conversation
-4. Review the summary and enter a task title
-5. Select the OneDesk client for the task
-6. Task is automatically created in OneDesk with the summary as description
+2. Select the number of recent messages to fetch (5, 10, 15, 20, 30, or 50)
+3. Review and select/deselect specific messages using checkboxes (all selected by default)
+4. Claude AI analyzes and summarizes only the selected messages
+5. Review the summary and enter a task title
+6. Select the OneDesk client for the task
+7. Task is automatically created in OneDesk with the summary as description
 
 ## Prerequisites
 
@@ -135,14 +137,17 @@ You should see:
 ## Usage
 
 1. In any Slack channel, type `/summarize`
-2. A modal will appear asking how many messages to summarize
-3. Select the desired number (5, 10, 15, 20, 30, or 50)
-4. Click "Next"
-5. Review the AI-generated summary
-6. Enter a task title
-7. Select the OneDesk client from the dropdown
-8. Click "Create Task"
-9. A confirmation message will appear in the channel
+2. A modal will appear asking how many recent messages to fetch
+3. Select the desired number (5, 10, 15, 20, 30, or 50) and click "Next"
+4. A second modal shows all fetched messages with checkboxes
+5. Review and select/deselect specific messages you want to include (all are selected by default)
+6. Click "Next"
+7. Claude AI generates a summary of the selected messages
+8. Review the AI-generated summary preview
+9. Enter a task title
+10. Select the OneDesk client from the dropdown
+11. Click "Create Task"
+12. A confirmation message will appear in the channel with the full summary
 
 ## Project Structure
 

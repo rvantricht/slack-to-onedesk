@@ -3,6 +3,7 @@ const { App } = require('@slack/bolt');
 const { handleSummarizeCommand } = require('./handlers/slashCommand');
 const {
   handleMessageCountSubmission,
+  handleMessageSelectionSubmission,
   handleClientSelectionSubmission,
 } = require('./handlers/interactions');
 
@@ -40,6 +41,7 @@ app.command('/summarize', handleSummarizeCommand);
 
 // Register view submission handlers
 app.view('message_count_modal', handleMessageCountSubmission);
+app.view('message_selection_modal', handleMessageSelectionSubmission);
 app.view('client_selection_modal', handleClientSelectionSubmission);
 
 // Start the app
