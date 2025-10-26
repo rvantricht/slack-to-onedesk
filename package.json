@@ -1,0 +1,29 @@
+{
+  "name": "slack-to-onedesk",
+  "version": "1.0.0",
+  "description": "Slack app to summarize conversations with Claude and create OneDesk tasks",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "keywords": [
+    "slack",
+    "onedesk",
+    "claude",
+    "ai",
+    "summarization"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.1",
+    "@slack/bolt": "^3.17.1",
+    "axios": "^1.6.7",
+    "dotenv": "^16.4.1",
+    "express": "^4.18.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.3"
+  }
+}
